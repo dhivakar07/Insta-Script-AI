@@ -1,15 +1,27 @@
-import dotenv from 'dotenv';
+import dotenv from "dotenv";
 
 dotenv.config();
 
-const required = ['MONGO_URI', 'JWT_SECRET', 'GEMINI_API_KEY'];
+const required = ["MONGO_URI", "JWT_SECRET", "GEMINI_API_KEY"];
 
 export function loadEnv() {
   const missing = required.filter((key) => !process.env[key]);
-  if (missing.length) {
-    console.warn(
-      `Missing environment variables: ${missing.join(', ')}. Copy backend/.env.example to backend/.env and fill in the values.`
-    );
+
+  if (missing.length > 0) {
+    const message = `Missing environment variables: ${missing.join(", ")}`;
+
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(message);
+    }
+
+    console.warn(message);
+  }
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.JWT_SECRET === "dev-only-change-me"
+  ) {
+    throw new Error("Please configure a secure JWT_SECRET in production.");
   }
 
   return {

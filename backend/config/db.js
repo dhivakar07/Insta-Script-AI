@@ -1,20 +1,44 @@
-import mongoose from 'mongoose';
-import { env } from './env.js';
+import mongoose from "mongoose";
+import { env } from "./env.js";
+
+let cached = global.mongoose;
+
+if (!cached) {
+  cached = global.mongoose = {
+    conn: null,
+    promise: null,
+  };
+}
 
 export async function connectDB() {
   if (!env.mongoUri) {
-    throw new Error('MONGO_URI is not set');
+    throw new Error("MONGO_URI is not set");
   }
 
-  mongoose.set('strictQuery', true);
+  mongoose.set("strictQuery", true);
 
-  await mongoose.connect(env.mongoUri, {
-    // Long-running Node API on Render: keep a modest pool and fail reasonably fast.
-    maxPoolSize: 10,
-    minPoolSize: 1,
-    serverSelectionTimeoutMS: 8000,
-    connectTimeoutMS: 10000,
-  });
+  if (cached.conn) {
+    return cached.conn;
+  }
 
-  console.log('MongoDB connected');
+  if (!cached.promise) {
+    cached.promise = mongoose
+      .connect(env.mongoUri, {
+        maxPoolSize: 10,
+        minPoolSize: 0,
+        serverSelectionTimeoutMS: 8000,
+        connectTimeoutMS: 10000,
+      })
+      .then((mongooseInstance) => mongooseInstance)
+      .catch((error) => {
+        cached.promise = null;
+        throw error;
+      });
+  }
+
+  cached.conn = await cached.promise;
+
+  console.log("MongoDB connected");
+
+  return cached.conn;
 }
